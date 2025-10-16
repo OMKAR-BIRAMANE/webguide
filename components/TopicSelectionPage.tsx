@@ -20,19 +20,19 @@ const TOPICS: Topic[] = [
 ];
 
 const TopicSelectionPage: React.FC<TopicSelectionPageProps> = ({ onSelect }) => (
-  <div>
-    <h2 className="text-3xl font-bold text-center mb-2 text-slate-100">What do you want to build?</h2>
-    <p className="text-center text-slate-400 mb-8">Select a project type to get started.</p>
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+  <div className="space-y-6">
+    <h2 className="text-2xl sm:text-3xl font-bold text-center text-[var(--foreground)]">What do you want to build?</h2>
+    <p className="text-center text-[var(--text-muted)] text-sm sm:text-base">Select a project type to get started.</p>
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
       {TOPICS.map((topic) => (
         <button
           key={topic.title}
           onClick={() => onSelect(topic)}
-          className="bg-slate-800 p-6 rounded-xl text-left hover:bg-slate-700 hover:-translate-y-1 transition-all duration-300 shadow-lg border border-slate-700"
+          className="bg-[var(--card-bg)] p-4 sm:p-6 rounded-xl text-left hover:bg-[var(--card-hover)] hover:-translate-y-1 transition-all duration-300 shadow-lg border border-[var(--card-border)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
         >
-          <div className="text-4xl mb-3">{topic.icon}</div>
-          <h3 className="text-xl font-bold text-sky-400">{topic.title}</h3>
-          <p className="text-slate-400 mt-1">{topic.description}</p>
+          <div className="text-3xl sm:text-4xl mb-3">{topic.icon}</div>
+          <h3 className="text-lg sm:text-xl font-bold text-[var(--accent)]">{topic.title}</h3>
+          <p className="text-[var(--text-muted)] mt-1 text-sm sm:text-base">{topic.description}</p>
         </button>
       ))}
     </div>

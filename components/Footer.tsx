@@ -17,8 +17,8 @@ const Footer: React.FC = () => {
   }, []);
 
   return (
-    <footer className="text-center mt-12 text-slate-500 text-sm">
-      <p>Powered by Gemini & Firebase. Built with Next.js & Tailwind CSS.</p>
+    <footer className="text-center mt-12 text-[var(--text-muted)] text-sm">
+      <p>This is the one to go app guide follow our github for more such exiting projects.</p>
       <p>Your User ID: {currentUserId}</p>
     </footer>
   );
