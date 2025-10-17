@@ -1,7 +1,83 @@
 @import "tailwindcss";
 
+/* Design tokens matching a clean Framer-inspired aesthetic */
 @layer base {
+  :root {
+    /* Light (default) */
+    --background: #ffffff;
+    --foreground: #0b1220;
+    --text-muted: #667085;
+    --card-bg: #f9fafb;
+    --card-border: #e5e7eb;
+    --card-hover: #f3f4f6;
+    --accent: #6b8bff;
+    --accent-hover: #5a77e6;
+    --ring: #a3b5ff;
+    --code-bg: #0f172a;
+  }
+
+  [data-theme="dark"] {
+    --background: #0b1220;
+    --foreground: #e5e7eb;
+    --text-muted: #94a3b8;
+    --card-bg: #101826;
+    --card-border: #1f2937;
+    --card-hover: #172135;
+    --accent: #7c90ff;
+    --accent-hover: #6a7fe6;
+    --ring: #7c90ff;
+    --code-bg: #0a0f1e;
+  }
+
+  [data-theme="light"] {
+    /* Mirrors :root; kept for explicitness */
+    --background: #ffffff;
+    --foreground: #0b1220;
+    --text-muted: #667085;
+    --card-bg: #f9fafb;
+    --card-border: #e5e7eb;
+    --card-hover: #f3f4f6;
+    --accent: #6b8bff;
+    --accent-hover: #5a77e6;
+    --ring: #a3b5ff;
+    --code-bg: #0f172a;
+  }
+
+  html {
+    font-size: clamp(14px, 2.5vw, 16px);
+    background-color: var(--background);
+  }
+
   body {
-    @apply bg-slate-900 text-white;
+    color: var(--foreground);
+    background-color: var(--background);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Refined prose defaults (work across themes) */
+  .prose h1,
+  .prose h2,
+  .prose h3,
+  .prose p,
+  .prose ul,
+  .prose ol {
+    margin-top: 0;
+    color: var(--foreground);
+  }
+
+  .prose code {
+    background-color: var(--card-hover);
+    color: var(--foreground);
+  }
+
+  .prose pre {
+    background-color: var(--code-bg);
+    border-radius: 0.5rem;
+  }
+
+  /* Ensure buttons are touch-friendly */
+  button {
+    @apply touch-manipulation;
   }
 }

@@ -1,48 +1,72 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { auth } from '../lib/firebase';
-import { signInWithCustomToken, signInAnonymously, onAuthStateChanged, signOut, User } from 'firebase/auth';
-import { db } from '../lib/firebase';
+import { auth, db } from '../lib/firebase';
+import { signInWithCustomToken, signInAnonymously, onAuthStateChanged, signOut, User as FirebaseUser } from 'firebase/auth';
 import { collection, addDoc } from 'firebase/firestore';
 import Header from '../components/Header';
 import AuthPage from '../components/AuthPage';
 import TopicSelectionPage from '../components/TopicSelectionPage';
 import StackSelectionPage from '../components/StackSelectionPage';
 import GuidePage from '../components/GuidePage';
-import Footer from '../components/Footer';
 import ErrorMessage from '../components/ErrorMessage';
 import LoadingSpinner from '../components/LoadingSpinner';
 
+interface Topic {
+  title: string;
+  description: string;
+  icon: string;
+}
+
+interface Stack {
+  name: string;
+  logo: string;
+}
+
+interface User {
+  uid: string;
+}
+
+interface GeminiResponse {
+  candidates?: Array<{
+    content: {
+      parts: Array<{ text: string }>;
+    };
+  }>;
+}
+
+const APP_ID = process.env.NEXT_PUBLIC_APP_ID || 'default-app-id';
+const MAX_RETRIES = 3;
+
 export default function HomePage() {
-  const [page, setPage] = useState('loading');
+  const [page, setPage] = useState<'loading' | 'auth' | 'topics' | 'stack' | 'guide'>('loading');
   const [user, setUser] = useState<User | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [selectedTopic, setSelectedTopic] = useState<Topic | null>(null);
   const [selectedStack, setSelectedStack] = useState<Stack | null>(null);
-  const [guide, setGuide] = useState(null);
-
-  const appId = process.env.NEXT_PUBLIC_APP_ID || 'default-app-id';
+  const [guide, setGuide] = useState<string | null>(null);
+  const [theme, setTheme] = useState('dark');
 
   useEffect(() => {
     const authSignIn = async () => {
       try {
-        const initialAuthToken = (typeof window !== 'undefined' && (window as any).__initial_auth_token) ? (window as any).__initial_auth_token : null;
+        const initialAuthToken = process.env.NEXT_PUBLIC_INITIAL_AUTH_TOKEN;
         if (initialAuthToken) {
           await signInWithCustomToken(auth, initialAuthToken);
         } else {
           await signInAnonymously(auth);
         }
-      } catch (err) {
-        console.error("Authentication sign-in error:", err);
-        setError("Failed to authenticate. Please refresh the page.");
+      } catch (err: unknown) {
+        const error = err as { code?: string; message: string };
+        console.error("Authentication sign-in error:", error);
+        setError("Failed to authenticate. Please refresh the page or try again later.");
       }
     };
 
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser: FirebaseUser | null) => {
       if (currentUser) {
-        setUser(currentUser);
+        setUser({ uid: currentUser.uid });
         setPage('topics');
       } else {
         setUser(null);
@@ -51,6 +75,10 @@ export default function HomePage() {
     });
 
     authSignIn();
+
+    const savedTheme = localStorage.getItem('theme') || 'dark';
+    setTheme(savedTheme);
+    document.documentElement.setAttribute('data-theme', savedTheme);
 
     return () => unsubscribe();
   }, []);
@@ -62,34 +90,23 @@ export default function HomePage() {
       setSelectedStack(null);
       setGuide(null);
       setPage('auth');
-    } catch (err) {
-      console.error("Sign out error:", err);
-      setError("Failed to sign out.");
+    } catch (err: unknown) {
+      const error = err as { message: string };
+      console.error("Sign out error:", error);
+      setError("Failed to sign out. Please try again.");
     }
   };
 
-  interface Topic {
-    title: string;
-    [key: string]: any;
-  }
-
-  interface Stack {
-    name: string;
-    [key: string]: any;
-  }
-
-  const handleTopicSelect = (topic: Topic): void => {
+  const handleTopicSelect = (topic: Topic) => {
     setSelectedTopic(topic);
     setPage('stack');
   };
 
-  interface HandleStackSelectProps {
-    stack: Stack;
-  }
-
-  const handleStackSelect = (stack: Stack): void => {
+  const handleStackSelect = (stack: Stack) => {
     setSelectedStack(stack);
-    generateGuide(selectedTopic as Topic, stack);
+    if (selectedTopic) {
+      generateGuide(selectedTopic, stack);
+    }
     setPage('guide');
   };
 
@@ -100,6 +117,13 @@ export default function HomePage() {
     } else if (page === 'stack') {
       setPage('topics');
     }
+  };
+
+  const toggleTheme = () => {
+    const newTheme = theme === 'dark' ? 'light' : 'dark';
+    setTheme(newTheme);
+    document.documentElement.setAttribute('data-theme', newTheme);
+    localStorage.setItem('theme', newTheme);
   };
 
   const generateGuide = async (topic: Topic, stack: Stack) => {
@@ -123,53 +147,63 @@ export default function HomePage() {
       Format the entire output as a single Markdown block.
     `;
 
-    try {
-      let chatHistory = [{ role: "user", parts: [{ text: prompt }] }];
-      const payload = { contents: chatHistory };
-      const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY || '';
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
-
-      const response = await fetch(apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-
-      if (!response.ok) {
-        throw new Error(`API request failed with status ${response.status}`);
-      }
-
-      const result = await response.json();
-
-      if (
-        result.candidates &&
-        result.candidates.length > 0 &&
-        result.candidates[0].content &&
-        result.candidates[0].content.parts &&
-        result.candidates[0].content.parts.length > 0
-      ) {
-        const generatedText = result.candidates[0].content.parts[0].text;
-        setGuide(generatedText);
-        if (user) {
-          const userId = user.uid;
-          const guideData = {
-            userId: userId,
-            topic: topic.title,
-            stack: stack.name,
-            guide: generatedText,
-            createdAt: new Date(),
-          };
-          await addDoc(collection(db, `/artifacts/${appId}/public/data/guides`), guideData);
+    const chatHistory = [{ role: "user", parts: [{ text: prompt }] }];
+    let retries = 0;
+    while (retries < MAX_RETRIES) {
+      try {
+        const payload = { contents: chatHistory };
+        const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY || '';
+        if (!apiKey) {
+          throw new Error("Gemini API key is missing.");
         }
-      } else {
-        throw new Error("Invalid response structure from API.");
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+
+        const response = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+
+        if (!response.ok) {
+          throw new Error(`API request failed with status ${response.status}`);
+        }
+
+        const result: GeminiResponse = await response.json();
+
+        if (
+          result.candidates &&
+          result.candidates.length > 0 &&
+          result.candidates[0].content &&
+          result.candidates[0].content.parts &&
+          result.candidates[0].content.parts.length > 0
+        ) {
+          const generatedText = result.candidates[0].content.parts[0].text;
+          setGuide(generatedText);
+          if (user) {
+            const guideData = {
+              userId: user.uid,
+              topic: topic.title,
+              stack: stack.name,
+              guide: generatedText,
+              createdAt: new Date(),
+            };
+            await addDoc(collection(db, `/artifacts/${APP_ID}/public/data/guides`), guideData);
+          }
+          break;
+        } else {
+          throw new Error("Invalid response structure from API.");
+        }
+      } catch (err: unknown) {
+        retries++;
+        const error = err as { message: string };
+        console.error(`Error generating guide (attempt ${retries}):`, error);
+        if (retries === MAX_RETRIES) {
+          setError("Failed to generate guide after multiple attempts. Please try again later.");
+        }
+        await new Promise((resolve) => setTimeout(resolve, 1000));
       }
-    } catch (err) {
-      console.error("Error generating guide:", err);
-      setError("Sorry, we couldn't generate the guide. Please try again.");
-    } finally {
-      setLoading(false);
     }
+    setLoading(false);
   };
 
   const renderPage = () => {
@@ -190,14 +224,63 @@ export default function HomePage() {
   };
 
   return (
-    <div className="bg-slate-900 text-white min-h-screen font-sans p-4 sm:p-6 md:p-8">
-      <div className="max-w-4xl mx-auto">
-        <Header user={user} onSignOut={handleSignOut} />
-        <main className="mt-8">
+    <div className="min-h-screen flex flex-col lg:flex-row">
+      {user && (
+        <aside className="lg:w-64 bg-[var(--card-bg)] border-r border-[var(--card-border)] p-4 hidden lg:block">
+          <h2 className="text-lg font-semibold text-[var(--foreground)] mb-4">Navigation</h2>
+          <nav className="space-y-2">
+            <button
+              onClick={() => {
+                setPage('topics');
+                setSelectedTopic(null);
+                setSelectedStack(null);
+                setGuide(null);
+              }}
+              className={`w-full text-left px-4 py-2 rounded-lg text-sm font-medium ${
+                page === 'topics'
+                  ? 'bg-[var(--accent)] text-white'
+                  : 'text-[var(--text-muted)] hover:bg-[var(--card-border)]'
+              }`}
+            >
+              Select Topic
+            </button>
+            {selectedTopic && (
+              <button
+                onClick={() => {
+                  setPage('stack');
+                  setSelectedStack(null);
+                  setGuide(null);
+                }}
+                className={`w-full text-left px-4 py-2 rounded-lg text-sm font-medium ${
+                  page === 'stack'
+                    ? 'bg-[var(--accent)] text-white'
+                    : 'text-[var(--text-muted)] hover:bg-[var(--card-border)]'
+                }`}
+              >
+                Select Stack
+              </button>
+            )}
+            {selectedStack && (
+              <button
+                onClick={() => setPage('guide')}
+                className={`w-full text-left px-4 py-2 rounded-lg text-sm font-medium ${
+                  page === 'guide'
+                    ? 'bg-[var(--accent)] text-white'
+                    : 'text-[var(--text-muted)] hover:bg-[var(--card-border)]'
+                }`}
+              >
+                View Guide
+              </button>
+            )}
+          </nav>
+        </aside>
+      )}
+      <div className="flex-1 flex flex-col">
+        <Header user={user} onSignOut={handleSignOut} toggleTheme={toggleTheme} theme={theme} />
+        <main className="flex-1 container mx-auto px-4 sm:px-6 lg:px-8 max-w-5xl py-6 sm:py-8">
           {error && <ErrorMessage message={error} />}
           {renderPage()}
         </main>
-        <Footer />
       </div>
     </div>
   );

@@ -22,20 +22,31 @@ const AuthPage: React.FC<AuthPageProps> = ({ setError }) => {
       } else {
         await createUserWithEmailAndPassword(auth, email, password);
       }
-    } catch (err: any) {
-      setError(err.message);
-      console.error("Auth error:", err);
+    } catch (err: unknown) {
+      const error = err as { code?: string; message: string };
+      const errorMessage =
+        error.code === 'auth/wrong-password'
+          ? 'Incorrect password. Please try again.'
+          : error.code === 'auth/user-not-found'
+          ? 'No account found with this email.'
+          : error.code === 'auth/email-already-in-use'
+          ? 'This email is already registered.'
+          : 'Authentication failed. Please try again.';
+      setError(errorMessage);
+      console.error("Auth error:", error);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="max-w-md mx-auto mt-10 bg-slate-800 p-8 rounded-xl shadow-2xl">
-      <h2 className="text-3xl font-bold text-center text-sky-400 mb-6">{isLogin ? 'Welcome Back' : 'Create Account'}</h2>
-      <form onSubmit={handleSubmit}>
-        <div className="mb-4">
-          <label className="block text-slate-400 mb-2" htmlFor="email">
+    <div className="max-w-md mx-auto mt-8 sm:mt-10 bg-[var(--card-bg)] p-6 sm:p-8 rounded-lg shadow-lg border border-[var(--card-border)] w-full">
+      <h2 className="text-2xl sm:text-3xl font-semibold text-[var(--foreground)] mb-6 text-center">
+        {isLogin ? 'Sign In' : 'Sign Up'}
+      </h2>
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <div>
+          <label className="block text-[var(--text-muted)] mb-2 text-sm sm:text-base" htmlFor="email">
             Email Address
           </label>
           <input
@@ -43,13 +54,13 @@ const AuthPage: React.FC<AuthPageProps> = ({ setError }) => {
             id="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full p-3 bg-slate-700 rounded-lg border border-slate-600 focus:outline-none focus:ring-2 focus:ring-sky-500 transition"
+            className="w-full p-3 bg-[var(--background)] border border-[var(--card-border)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--accent)] text-sm sm:text-base text-[var(--foreground)]"
             placeholder="you@example.com"
             required
           />
         </div>
-        <div className="mb-6">
-          <label className="block text-slate-400 mb-2" htmlFor="password">
+        <div>
+          <label className="block text-[var(--text-muted)] mb-2 text-sm sm:text-base" htmlFor="password">
             Password
           </label>
           <input
@@ -57,7 +68,7 @@ const AuthPage: React.FC<AuthPageProps> = ({ setError }) => {
             id="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full p-3 bg-slate-700 rounded-lg border border-slate-600 focus:outline-none focus:ring-2 focus:ring-sky-500 transition"
+            className="w-full p-3 bg-[var(--background)] border border-[var(--card-border)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--accent)] text-sm sm:text-base text-[var(--foreground)]"
             placeholder="••••••••"
             required
           />
@@ -65,15 +76,18 @@ const AuthPage: React.FC<AuthPageProps> = ({ setError }) => {
         <button
           type="submit"
           disabled={loading}
-          className="w-full bg-sky-500 hover:bg-sky-600 text-white font-bold py-3 px-4 rounded-lg transition-colors duration-300 disabled:bg-sky-800 disabled:cursor-not-allowed"
+          className="w-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-medium py-3 px-4 rounded-md transition-colors duration-300 disabled:bg-[var(--card-border)] disabled:cursor-not-allowed text-sm sm:text-base"
         >
-          {loading ? 'Processing...' : isLogin ? 'Login' : 'Sign Up'}
+          {loading ? 'Processing...' : isLogin ? 'Sign In' : 'Sign Up'}
         </button>
       </form>
-      <p className="text-center mt-6 text-slate-400">
+      <p className="text-center mt-6 text-[var(--text-muted)] text-sm sm:text-base">
         {isLogin ? "Don't have an account?" : 'Already have an account?'}
-        <button onClick={() => setIsLogin(!isLogin)} className="text-sky-400 hover:text-sky-300 font-semibold ml-2">
-          {isLogin ? 'Sign Up' : 'Login'}
+        <button
+          onClick={() => setIsLogin(!isLogin)}
+          className="text-[var(--accent)] hover:text-[var(--accent-hover)] font-medium ml-1"
+        >
+          {isLogin ? 'Sign Up' : 'Sign In'}
         </button>
       </p>
     </div>
